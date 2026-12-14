@@ -3,6 +3,7 @@
 
 * Core Settings
 #+begin_src emacs-lisp
+;;; -*- lexical-binding: t; -*-
 
 ;; Core settings
 (setq ;; Yes, this is Emacs
@@ -106,7 +107,6 @@
 (add-to-list 'default-frame-alist '(fullscreen . maximized))
 
 #+end_src
-
 * Package System Setup
 #+begin_src emacs-lisp
 
@@ -173,6 +173,11 @@ the TRASH directory.
   :config
   (setq which-key-idle-delay 0.3))
 
+(add-hook 'prog-mode-hook
+          (lambda ()
+            (setq display-line-numbers-type 'relative)
+            (display-line-numbers-mode 1)))
+
 (use-package doom-themes
   :ensure t
   :config (load-theme 'doom-tomorrow-night t))
@@ -229,26 +234,18 @@ the TRASH directory.
 #+begin_src emacs-lisp
 ;; Clean up the mode line
 (setq-default mode-line-format
-              '("%e" "  "
-                (:propertize
-                 ("" mode-line-mule-info mode-line-client mode-line-modified mode-line-remote))
-                mode-line-frame-identification
+              '("%e"
+                "  "
                 mode-line-buffer-identification
-                "   "
+                "  "
                 mode-line-position
                 mode-line-format-right-align
                 "  "
-                (project-mode-line project-mode-line-format)
-                " "
-                (vc-mode vc-mode)
-                "  "
-                ;;mode-line-modes
-                mode-line-misc-info
-                "  ")
-              project-mode-line t
-              mode-line-buffer-identification '(" %b")
-              mode-line-position-column-line-format '(" %l:%c"))
+                display-time-string
+                "  "))
 
+(setq mode-line-buffer-identification '("%b"))
+(setq mode-line-position-column-line-format '(" %l:%c"))
 #+end_src
 * Org
 #+begin_src emacs-lisp
@@ -381,7 +378,8 @@ To execute or export code in org-mode code blocks, you’ll need to set up org-b
   :vc (:url "https://github.com/copilot-emacs/copilot.el"
             :rev :newest
             :branch "main")
-)
+  :config
+  (add-to-list 'copilot-indentation-alist '(rust-mode 4)))
 
 (define-key copilot-completion-map (kbd "<tab>") 'copilot-accept-completion)
 (define-key copilot-completion-map (kbd "TAB") 'copilot-accept-completion)
@@ -427,8 +425,37 @@ To execute or export code in org-mode code blocks, you’ll need to set up org-b
 #+begin_src emacs-lisp
 (use-package go-ts-mode
   :mode "\\.go\\'"
-  :hook (go-ts-mode . eglot-ensure))
+  :hook ((go-ts-mode . eglot-ensure)
+         (go-ts-mode . (lambda ()
+                         (add-hook 'before-save-hook
+                                   #'eglot-format-buffer
+                                   nil t))))
+)
 #+end_src
+** Rust
+#+begin_example emacs-lisp
+(defun sp1ff/rust/mode-hook ()
+ "My rust-mode hook"
+ ;; Style per the Rust Style Guide:
+ ;; <https://github.com/rust-lang-nursery/fmt-rfcs/blob/master/guide/guide.md>
+ (setq-local indent-tabs-mode nil
+       tab-width 4
+       rust-indent-offset 4
+       fill-column 100))
+
+(use-package rust-mode
+  :ensure t
+  :hook (rust-mode . sp1ff/rust/mode-hook)
+  :config
+  (let ((dot-cargo-bin (expand-file-name "~/.cargo/bin")))
+    (setq rust-rustfmt-bin (concat dot-cargo-bin "rustfmt")
+          rust-cargo-bin (concat dot-cargo-bin "cargo")
+          rust-format-on-save t)))
+
+(use-package eglot
+  :ensure t
+  :hook (rust-mode . eglot-ensure))
+#+end_example
 ** C
 #+begin_src emacs-lisp
 (add-hook 'c-mode-hook 'eglot)
